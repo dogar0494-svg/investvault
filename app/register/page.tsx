@@ -5,7 +5,6 @@ import { Suspense, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
-import { registerUser } from "@/lib/actions/auth"
 import { BrandLogo } from "@/components/brand-logo"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -61,18 +60,27 @@ function RegisterForm() {
     setLoading(true)
 
     try {
-      // Create an already-confirmed account via the server (no email verification).
-      const { error: signUpError } = await registerUser({
-        name: form.name,
-        email: form.email,
-        username: form.username,
-        phone: form.phone,
-        country: form.country,
-        password: form.password,
-        referred_by: form.referred_by || null,
+      // Create an already-confirmed account via API
+      console.log("[v0] Calling register API with email:", form.email)
+      const registerResponse = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name,
+          email: form.email,
+          username: form.username,
+          phone: form.phone,
+          country: form.country,
+          password: form.password,
+          referred_by: form.referred_by || null,
+        }),
       })
-      if (signUpError) {
-        setError(signUpError)
+
+      const registerData = await registerResponse.json()
+      console.log("[v0] Register API response:", registerData)
+
+      if (!registerResponse.ok) {
+        setError(registerData.error || "Failed to register account")
         setLoading(false)
         return
       }
