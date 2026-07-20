@@ -20,15 +20,29 @@ export default function LoginPage() {
     e.preventDefault()
     setLoading(true)
     setError(null)
-    const supabase = createClient()
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) {
-      setError(error.message)
+
+    if (!email.trim() || !password.trim()) {
+      setError("Email and password are required.")
       setLoading(false)
       return
     }
-    // Hard navigation so the freshly-set auth cookie is sent with the next request
-    window.location.href = "/dashboard"
+
+    try {
+      const supabase = createClient()
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) {
+        console.error("[v0] Login error:", error.message)
+        setError(error.message || "Invalid email or password. Please try again.")
+        setLoading(false)
+        return
+      }
+      // Hard navigation so the freshly-set auth cookie is sent with the next request
+      window.location.href = "/dashboard"
+    } catch (err) {
+      console.error("[v0] Login exception:", err)
+      setError("An unexpected error occurred. Please try again.")
+      setLoading(false)
+    }
   }
 
   return (

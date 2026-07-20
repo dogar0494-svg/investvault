@@ -12,16 +12,23 @@ export async function getCurrentUser(): Promise<{ profile: Profile }> {
   const supabase = await createClient()
   const {
     data: { user },
+    error: userError,
   } = await supabase.auth.getUser()
 
-  if (!user) redirect("/login")
+  if (!user || userError) {
+    console.error("[v0] Auth error:", userError)
+    redirect("/login")
+  }
 
   // Accrue any owed profit before reading balances.
   await accrueProfits(supabase, user.id)
 
-  const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single()
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("*").eq("id", user.id).single()
 
-  if (!profile) redirect("/login")
+  if (!profile || profileError) {
+    console.error("[v0] Profile error:", profileError)
+    redirect("/login")
+  }
   if (profile.is_blocked) redirect("/blocked")
 
   return { profile: profile as Profile }
@@ -40,23 +47,41 @@ export async function getSettings(): Promise<Settings | null> {
 }
 
 export async function getTransactions(userId: string): Promise<Transaction[]> {
-  const supabase = await createClient()
-  const { data } = await supabase
-    .from("transactions")
-    .select("*")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-  return (data as Transaction[]) ?? []
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from("transactions")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+    if (error) {
+      console.error("[v0] Transactions fetch error:", error)
+      return []
+    }
+    return (data as Transaction[]) ?? []
+  } catch (err) {
+    console.error("[v0] Transactions exception:", err)
+    return []
+  }
 }
 
 export async function getInvestments(userId: string): Promise<Investment[]> {
-  const supabase = await createClient()
-  const { data } = await supabase
-    .from("investments")
-    .select("*")
-    .eq("user_id", userId)
-    .order("start_date", { ascending: false })
-  return (data as Investment[]) ?? []
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from("investments")
+      .select("*")
+      .eq("user_id", userId)
+      .order("start_date", { ascending: false })
+    if (error) {
+      console.error("[v0] Investments fetch error:", error)
+      return []
+    }
+    return (data as Investment[]) ?? []
+  } catch (err) {
+    console.error("[v0] Investments exception:", err)
+    return []
+  }
 }
 
 export async function getReferrals(referralCode: string): Promise<Profile[]> {

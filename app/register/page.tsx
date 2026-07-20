@@ -34,6 +34,22 @@ function RegisterForm() {
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    if (!form.name.trim()) {
+      setError("Full name is required.")
+      return
+    }
+    if (!form.username.trim()) {
+      setError("Username is required.")
+      return
+    }
+    if (!form.email.trim()) {
+      setError("Email is required.")
+      return
+    }
+    if (!form.phone.trim()) {
+      setError("Phone number is required.")
+      return
+    }
     if (form.password.length < 6) {
       setError("Password must be at least 6 characters.")
       return
@@ -44,36 +60,42 @@ function RegisterForm() {
     }
     setLoading(true)
 
-    // Create an already-confirmed account via the server (no email verification).
-    const { error: signUpError } = await registerUser({
-      name: form.name,
-      email: form.email,
-      username: form.username,
-      phone: form.phone,
-      country: form.country,
-      password: form.password,
-      referred_by: form.referred_by || null,
-    })
-    if (signUpError) {
-      setError(signUpError)
-      setLoading(false)
-      return
-    }
+    try {
+      // Create an already-confirmed account via the server (no email verification).
+      const { error: signUpError } = await registerUser({
+        name: form.name,
+        email: form.email,
+        username: form.username,
+        phone: form.phone,
+        country: form.country,
+        password: form.password,
+        referred_by: form.referred_by || null,
+      })
+      if (signUpError) {
+        setError(signUpError)
+        setLoading(false)
+        return
+      }
 
-    // Sign the new user in immediately.
-    const supabase = createClient()
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: form.email,
-      password: form.password,
-    })
-    if (signInError) {
-      setError(signInError.message)
-      setLoading(false)
-      return
-    }
+      // Sign the new user in immediately.
+      const supabase = createClient()
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: form.email,
+        password: form.password,
+      })
+      if (signInError) {
+        setError(signInError.message)
+        setLoading(false)
+        return
+      }
 
-    // Hard navigation so the freshly-set auth cookie is sent with the next request.
-    window.location.href = "/dashboard"
+      // Hard navigation so the freshly-set auth cookie is sent with the next request.
+      window.location.href = "/dashboard"
+    } catch (err) {
+      console.error("[v0] Registration error:", err)
+      setError("An unexpected error occurred. Please try again.")
+      setLoading(false)
+    }
   }
 
   return (
