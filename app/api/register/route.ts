@@ -1,4 +1,3 @@
-import { createAdminClient } from "@/lib/supabase/admin"
 import { NextResponse } from "next/server"
 
 type RegisterRequest = {
@@ -46,17 +45,7 @@ export async function POST(request: Request) {
       )
     }
 
-    let admin
-    try {
-      admin = createAdminClient()
-      console.log("[v0] Admin client created")
-    } catch (adminErr) {
-      console.error("[v0] Failed to create admin client:", adminErr)
-      return NextResponse.json(
-        { error: "Failed to initialize admin client" },
-        { status: 500 }
-      )
-    }
+
 
     // Create user via direct REST API call
     try {
@@ -105,7 +94,9 @@ export async function POST(request: Request) {
       }
 
       const result = await authResponse.json()
-      console.log("[v0] User created successfully:", result.id)
+      const userId = result.id
+      console.log("[v0] User created successfully:", userId)
+      // Profile will be created automatically on first dashboard access via getCurrentUser()
     } catch (createErr) {
       console.error("[v0] User creation failed:", createErr)
       return NextResponse.json(

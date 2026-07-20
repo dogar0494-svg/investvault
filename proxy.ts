@@ -1,12 +1,15 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
-const PROTECTED_PREFIXES = ["/dashboard", "/plans", "/profile", "/admin"]
-const AUTH_PAGES = ["/login", "/register"]
-
+/**
+ * Minimal proxy that just refreshes auth state from cookies.
+ * Actual auth checks are handled by each page's server component.
+ * This prevents infinite redirect loops.
+ */
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
+  // Just refresh the auth state if needed - don't do redirects here
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -26,25 +29,8 @@ export async function proxy(request: NextRequest) {
     },
   )
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  const path = request.nextUrl.pathname
-
-  const isProtected = PROTECTED_PREFIXES.some((p) => path.startsWith(p))
-  if (isProtected && !user) {
-    const url = request.nextUrl.clone()
-    url.pathname = "/login"
-    return NextResponse.redirect(url)
-  }
-
-  const isAuthPage = AUTH_PAGES.some((p) => path.startsWith(p))
-  if (isAuthPage && user) {
-    const url = request.nextUrl.clone()
-    url.pathname = "/dashboard"
-    return NextResponse.redirect(url)
-  }
+  // Just ensure auth state is fresh - don't redirect
+  await supabase.auth.getUser()
 
   return supabaseResponse
 }

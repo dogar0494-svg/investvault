@@ -20,18 +20,58 @@ export async function getCurrentUser(): Promise<{ profile: Profile }> {
     redirect("/login")
   }
 
-  // Accrue any owed profit before reading balances.
-  await accrueProfits(supabase, user.id)
+  // Try to get existing profile
+  let profile: Profile | null = null
+  const { data: existingProfile, error: profileError } = await supabase.from("profiles").select("*").eq("id", user.id).single()
 
-  const { data: profile, error: profileError } = await supabase.from("profiles").select("*").eq("id", user.id).single()
+  if (existingProfile) {
+    profile = existingProfile as Profile
+  } else if (profileError?.code === "PGRST116") {
+    // Profile doesn't exist, create it from user metadata
+    console.log("[v0] Creating profile for new user:", user.id)
+    const userMeta = user.user_metadata || {}
+    
+    const newProfile = {
+      id: user.id,
+      name: userMeta.name || "",
+      username: userMeta.username || "",
+      email: user.email || "",
+      phone: userMeta.phone || "",
+      country: userMeta.country || "",
+      wallet_balance: 0,
+      total_invested: 0,
+      total_profit: 0,
+      role: userMeta.role || "user",
+      is_blocked: false,
+    }
 
-  if (!profile || profileError) {
+    const { data: createdProfile, error: createError } = await supabase
+      .from("profiles")
+      .insert([newProfile])
+      .select()
+      .single()
+
+    if (createError) {
+      console.error("[v0] Failed to create profile:", createError)
+      redirect("/login")
+    }
+
+    profile = createdProfile as Profile
+  } else {
     console.error("[v0] Profile error:", profileError)
     redirect("/login")
   }
+
+  if (!profile) {
+    redirect("/login")
+  }
+
+  // Accrue any owed profit before reading balances.
+  await accrueProfits(supabase, user.id)
+
   if (profile.is_blocked) redirect("/blocked")
 
-  return { profile: profile as Profile }
+  return { profile }
 }
 
 export async function getPlans(): Promise<Plan[]> {
