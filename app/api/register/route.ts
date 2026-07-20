@@ -58,38 +58,59 @@ export async function POST(request: Request) {
       )
     }
 
-    // Create user
-    let result
+    // Create user via direct REST API call
     try {
-      result = await admin.auth.admin.createUser({
-        email: body.email,
-        password: body.password,
-        email_confirm: true,
-        user_metadata: {
-          name: body.name,
-          username: body.username,
-          phone: body.phone,
-          country: body.country,
-          referred_by: body.referred_by ? body.referred_by.trim().toUpperCase() : null,
-          role: "user",
+      const authUrl = `${url}/auth/v1/admin/users`
+      
+      console.log("[v0] Calling Supabase admin auth API:", authUrl)
+      
+      const authResponse = await fetch(authUrl, {
+        method: 'POST',
+        headers: {
+          'apikey': key,
+          'Authorization': `Bearer ${key}`,
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          email: body.email,
+          password: body.password,
+          email_confirm: true,
+          user_metadata: {
+            name: body.name,
+            username: body.username,
+            phone: body.phone,
+            country: body.country,
+            referred_by: body.referred_by ? body.referred_by.trim().toUpperCase() : null,
+            role: "user",
+          },
+        }),
       })
-      console.log("[v0] createUser result:", result)
+
+      console.log("[v0] Auth API response status:", authResponse.status)
+      
+      if (!authResponse.ok) {
+        const errorText = await authResponse.text()
+        console.error("[v0] Auth API error response:", errorText)
+        let errorMessage = "Registration failed"
+        try {
+          const errorData = JSON.parse(errorText)
+          errorMessage = errorData.message || errorData.error_description || errorMessage
+        } catch (e) {
+          errorMessage = errorText || errorMessage
+        }
+        return NextResponse.json(
+          { error: errorMessage },
+          { status: authResponse.status }
+        )
+      }
+
+      const result = await authResponse.json()
+      console.log("[v0] User created successfully:", result.id)
     } catch (createErr) {
-      console.error("[v0] createUser failed:", createErr)
+      console.error("[v0] User creation failed:", createErr)
       return NextResponse.json(
         { error: `User creation failed: ${createErr instanceof Error ? createErr.message : String(createErr)}` },
         { status: 500 }
-      )
-    }
-
-    const { error } = result
-
-    if (error) {
-      console.error("[v0] Supabase error:", error)
-      return NextResponse.json(
-        { error: typeof error === 'object' && error !== null && 'message' in error ? (error as any).message : String(error) },
-        { status: 400 }
       )
     }
 
